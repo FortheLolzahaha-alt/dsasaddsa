@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Casino Simulator</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .chip {
+            transition: transform 0.2s;
+        }
+        .chip:hover {
+            transform: scale(1.1);
+        }
+        .card {
+            background: linear-gradient(145deg, #2a2a4a, #1f1f3a);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+        .win-animation {
+            animation: pulse 0.5s ease-in-out;
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        .slot-reel {
+            animation: spin 0.5s ease-out;
+        }
+        @keyframes spin {
+            from { transform: translateY(-100px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        function CasinoApp() {
+            const [balance, setBalance] = useState(1000);
+            const [currentGame, setCurrentGame] = useState('menu');
+            const [history, setHistory] = useState([]);
+
+            const addToHistory = (game, bet, result, winAmount) => {
+                setHistory(prev => [{
+                    game,
+                    bet,
+                    result,
+                    winAmount,
+                    time: new Date().toLocaleTimeString()
+                }, ...prev.slice(0, 9)]);
+            };
+
+            return (
+                <div className="min-h-screen p-4">
+                    <div className="max-w-6xl mx-auto">
+                        {/* Header */}
+                        <div className="card rounded-xl p-6 mb-4">
+                            <div className="flex justify-between items-center">
+                                <h1 className="text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 to-orange-500">
+                                    🎰 Casino Simulator
+                                </h1>
+                                <div className="text-right">
+                                    <div className="text-sm text-gray-400">Your Balance</div>
+                                    <div className="text-3xl font-bold text-green-400">
+                                        ${balance.toFixed(2)}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                            {/* Main Game Area */}
+                            <div className="lg:col-span-2">
+                                {currentGame === 'menu' && (
+                                    <GameMenu setCurrentGame={setCurrentGame} />
+                                )}
+                                {currentGame === 'roulette' && (
+                                    <Roulette 
+                                        balance={balance} 
+                                        setBalance={setBalance}
+                                        addToHistory={addToHistory}
+                                        setCurrentGame={setCurrentGame}
+                                    />
+                                )}
+                                {currentGame === 'slots' && (
+                                    <SlotMachine 
+                                        balance={balance} 
+                                        setBalance={setBalance}
+                                        addToHistory={addToHistory}
+                                        setCurrentGame={setCurrentGame}
+                                    />
+                                )}
+                                {currentGame === 'blackjack' && (
+                                    <Blackjack 
+                                        balance={balance} 
+                                        setBalance={setBalance}
+                                        addToHistory={addToHistory}
+                                        setCurrentGame={setCurrentGame}
+                                    />
+                                )}
+                                {currentGame === 'coinflip' && (
+                                    <CoinFlip 
+                                        balance={balance} 
+                                        setBalance={setBalance}
+                                        addToHistory={addToHistory}
+                                        setCurrentGame={setCurrentGame}
+                                    />
+                                )}
+                            </div>
+
+                            {/* History Sidebar */}
+                            <div className="card rounded-xl p-4">
+                                <h2 className="text-xl font-bold text-white mb-4">Recent History</h2>
+                                <div className="space-y-2 max-h-96 overflow-y-auto">
+                                    {history.length === 0 ? (
+                                        <p className="text-gray-400 text-sm">No games played yet</p>
+                                    ) : (
+                                        history.map((item, idx) => (
+                                            <div key={idx} className="bg-gray-800 rounded-lg p-3 text-sm">
+                                                <div className="flex justify-between items-start mb-1">
+                                                    <span className="font-semibold text-blue-400">{item.game}</span>
+                                                    <span className="text-gray-500 text-xs">{item.time}</span>
+                                                </div>
+                                                <div className="flex justify-between items-center">
+                                                    <span className="text-gray-300">Bet: ${item.bet}</span>
+                                                    <span className={item.winAmount > 0 ? 'text-green-400 font-bold' : 'text-red-400'}>
+                                                        {item.winAmount > 0 ? `+$${item.winAmount}` : `-$${item.bet}`}
+                                                    </span>
+                                                </div>
+                                                <div className="text-xs text-gray-400 mt-1">{item.result}</div>
+                                            </div>
+                                        ))
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function GameMenu({ setCurrentGame }) {
+            const games = [
+                { name: 'Roulette', icon: '🎡', id: 'roulette', desc: 'Bet on colors or numbers' },
+                { name: 'Slot Machine', icon: '🎰', id: 'slots', desc: 'Spin to win big!' },
+                { name: 'Blackjack', icon: '🃏', id: 'blackjack', desc: 'Beat the dealer to 21' },
+                { name: 'Coin Flip', icon: '🪙', id: 'coinflip', desc: 'Heads or tails?' }
+            ];
+
+            return (
+                <div className="card rounded-xl p-8">
+                    <h2 className="text-3xl font-bold text-white mb-6 text-center">Choose Your Game</h2>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {games.map(game => (
+                            <button
+                                key={game.id}
+                                onClick={() => setCurrentGame(game.id)}
+                                className="bg-gradient-to-br from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 rounded-xl p-6 transition transform hover:scale-105"
+                            >
+                                <div className="text-6xl mb-2">{game.icon}</div>
+                                <h3 className="text-2xl font-bold text-white mb-2">{game.name}</h3>
+                                <p className="text-gray-200">{game.desc}</p>
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            );
+        }
+
+        function Roulette({ balance, setBalance, addToHistory, setCurrentGame }) {
+            const [bet, setBet] = useState(10);
+            const [selectedBet, setSelectedBet] = useState(null);
+            const [result, setResult] = useState(null);
+            const [spinning, setSpinning] = useState(false);
+
+            const redNumbers = [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36];
+            
+            const spin = () => {
+                if (!selectedBet || bet > balance || bet <= 0) return;
+                
+                setSpinning(true);
+                setResult(null);
+                
+                setTimeout(() => {
+                    const number = Math.floor(Math.random() * 37);
+                    const isRed = redNumbers.includes(number);
+                    const isBlack = number !== 0 && !isRed;
+                    
+                    let won = false;
+                    let winAmount = 0;
+                    let resultText = `Number: ${number} (${number === 0 ? 'Green' : isRed ? 'Red' : 'Black'})`;
+                    
+                    if (selectedBet === 'red' && isRed) {
+                        won = true;
+                        winAmount = bet * 2;
+                    } else if (selectedBet === 'black' && isBlack) {
+                        won = true;
+                        winAmount = bet * 2;
+                    } else if (selectedBet === 'even' && number !== 0 && number % 2 === 0) {
+                        won = true;
+                        winAmount = bet * 2;
+                    } else if (selectedBet === 'odd' && number % 2 === 1) {
+                        won = true;
+                        winAmount = bet * 2;
+                    }
+                    
+                    if (won) {
+                        setBalance(balance + winAmount);
+                        setResult({ won: true, number, winAmount });
+                        addToHistory('Roulette', bet, `${resultText} - Won!`, winAmount);
+                    } else {
+                        setBalance(balance - bet);
+                        setResult({ won: false, number, winAmount: 0 });
+                        addToHistory('Roulette', bet, `${resultText} - Lost`, 0);
+                    }
+                    
+                    setSpinning(false);
+                }, 2000);
+            };
+
+            return (
+                <div className="card rounded-xl p-8">
+                    <div className="flex justify-between items-center mb-6">
+                        <h2 className="text-3xl font-bold text-white">🎡 Roulette</h2>
+                        <button onClick={() => setCurrentGame('menu')} className="bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded-lg text-white">
+                            Back to Menu
+                        </button>
+                    </div>
+                    
+                    {/* Roulette Wheel Display */}
+                    <div className="bg-gradient-to-br from-green-800 to-green-900 rounded-full w-64 h-64 mx-auto mb-6 flex items-center justify-center relative overflow-hidden">
+                        {spinning ? (
+                            <div className="text-6xl animate-spin">🎡</div>
+                        ) : result ? (
+                            <div className="text-center">
+                                <div className="text-6xl font-bold text-white">{result.number}</div>
+                                <div className={`text-xl font-bold ${result.won ? 'text-green-400' : 'text-red-400'}`}>
+                                    {result.won ? `WIN $${result.winAmount}!` : 'LOSE'}
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="text-4xl text-gray-400">Place Your Bet</div>
+                        )}
+                    </div>
+
+                    {/* Bet Selection */}
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+                        {[
+                            { id: 'red', label: 'Red', color: 'bg-red-600' },
+                            { id: 'black', label: 'Black', color: 'bg-gray-900' },
+                            { id: 'even', label: 'Even', color: 'bg-blue-600' },
+                            { id: 'odd', label: 'Odd', color: 'bg-purple-600' }
+                        ].map(option => (
+                            <button
+                                key={option.id}
+                                onClick={() => setSelectedBet(option.id)}
+                                disabled={spinning}
+                                className={`${option.color} ${selectedBet === option.id ? 'ring-4 ring-yellow-400' : ''} 
+                                          hover:opacity-80 text-white font-bold py-4 px-6 rounded-xl transition disabled:opacity-50`}
+                            >
+                                {option.label}
+                            </button>
+                        ))}
+                    </div>
+
+                    {/* Bet Amount */}
+                    <div className="mb-6">
+                        <label className="block text-white mb-2">Bet Amount: ${bet}</label>
+                        <input
+                            type="range"
+                            min="1"
+                            max={Math.min(balance, 100)}
+                            value={bet}
+                            onChange={(e) => setBet(Number(e.target.value))}
+                            disabled={spinning}
+                            className="w-full"
+                        />
+                    </div>
+
+                    <button
+                        onClick={spin}
+                        disabled={spinning || !selectedBet || bet > balance}
+                        className="w-full bg-gradient-to-r from-yellow-500 to-orange-500 hover:from-yellow-600 hover:to-orange-600 
+                                 text-white font-bold py-4 px-6 rounded-xl text-xl disabled:opacity-50 disabled:cursor-not-allowed transition"
+                    >
+                        {spinning ? 'Spinning...' : 'SPIN THE WHEEL'}
+                    </button>
+                </div>
+            );
+        }
+
+        function SlotMachine({ balance, setBalance, addToHistory, setCurrentGame }) {
+            const [bet, setBet] = useState(5);
+            const [reels, setReels] = useState(['🍒', '🍋', '🍊']);
+            const [spinning, setSpinning] = useState(false);
+            const [result, setResult] = useState(null);
+
+            const symbols = ['🍒', '🍋', '🍊', '🍇', '7️⃣', '💎'];
+
+            const spin = () => {
+                if (bet > balance || bet <= 0) return;
+                
+                setSpinning(true);
+                setResult(null);
+
+                setTimeout(() => {
+                    const newReels = [
+                        symbols[Math.floor(Math.random() * symbols.length)],
+                        symbols[Math.floor(Math.random() * symbols.length)],
+                        symbols[Math.floor(Math.random() * symbols.length)]
+                    ];
+                    
+                    setReels(newReels);
+                    
+                    let winAmount = 0;
+                    let resultText = newReels.join(' ');
+                    
+                    if (newReels[0] === newReels[1] && newReels[1] === newReels[2]) {
+                        if (newReels[0] === '💎') winAmount = bet * 50;
+                        else if (newReels[0] === '7️⃣') winAmount = bet * 20;
+                        else winAmount = bet * 10;
+                    } else if (newReels[0] === newReels[1] || newReels[1] === newReels[2]) {
+                        winAmount = bet * 2;
+                    }
+                    
+                    if (winAmount > 0) {
+                        setBalance(balance + winAmount);
+                        setResult({ won: true, winAmount });
+                        addToHistory('Slots', bet, `${resultText} - Won!`, winAmount);
+                    } else {
+                        setBalance(balance - bet);
+                        setResult({ won: false });
+                        addToHistory('Slots', bet, `${resultText} - Lost`, 0);
+                    }
+                    
+                    setSpinning(false);
+                }, 1500);
+            };
+
+            return (
+                <div className="card rounded-xl p-8">
+                    <div className="flex justify-between items-center mb-6">
+                        <h2 className="text-3xl font-bold text-white">🎰 Slot Machine</h2>
+                        <button onClick={() => setCurrentGame('menu')} className="bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded-lg text-white">
+                            Back to Menu
+                        </button>
+                    </div>
+
+                    {/* Slot Display */}
+                    <div className="bg-gradient-to-br from-yellow-600 to-red-600 rounded-2xl p-8 mb-6">
+                        <div className="bg-white rounded-xl p-6 mb-4">
+                            <div className="flex justify-center gap-4">
+                                {reels.map((symbol, idx) => (
+                                    <div key={idx} className={`text-8xl ${spinning ? 'slot-reel' : ''}`}>
+                                        {symbol}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                        {result && (
+                            <div className={`text-center text-2xl font-bold ${result.won ? 'text-green-300' : 'text-white'}`}>
+                                {result.won ? `🎉 WIN $${result.winAmount}! 🎉` : 'Try Again!'}
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Bet Controls */}
+                    <div className="mb-6">
+                        <label className="block text-white mb-2">Bet Amount: ${bet}</label>
+                        <div className="flex gap-2">
+                            {[5, 10, 25, 50].map(amount => (
+                                <button
+                                    key={amount}
+                                    onClick={() => setBet(amount)}
+                                    disabled={spinning || amount > balance}
+                                    className={`flex-1 ${bet === amount ? 'bg-yellow-500' : 'bg-gray-700'} 
+                                              hover:bg-yellow-600 text-white font-bold py-2 px-4 rounded-lg disabled:opacity-50`}
+                                >
+                                    ${amount}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    <button
+                        onClick={spin}
+                        disabled={spinning || bet > balance}
+                        className="w-full bg-gradient-to-r from-green-500 to-blue-500 hover:from-green-600 hover:to-blue-600 
+                                 text-white font-bold py-4 px-6 rounded-xl text-xl disabled:opacity-50 disabled:cursor-not-allowed transition"
+                    >
+                        {spinning ? '🎰 SPINNING...' : 'SPIN'}
+                    </button>
+
+                    <div className="mt-4 text-gray-400 text-sm text-center">
+                        💎💎💎 = 50x | 7️⃣7️⃣7️⃣ = 20x | Three of a kind = 10x | Pair = 2x
+                    </div>
+                </div>
+            );
+        }
+
+        function Blackjack({ balance, setBalance, addToHistory, setCurrentGame }) {
+            const [bet, setBet] = useState(10);
+            const [gameState, setGameState] = useState('betting'); // betting, playing, finished
+            const [playerHand, setPlayerHand] = useState([]);
+            const [dealerHand, setDealerHand] = useState([]);
+            const [deck, setDeck] = useState([]);
+
+            const createDeck = () => {
+                const suits = ['♥️', '♦️', '♣️', '♠️'];
+                const values = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+                const newDeck = [];
+                for (let suit of suits) {
+                    for (let value of values) {
+                        newDeck.push({ suit, value });
+                    }
+                }
+                return newDeck.sort(() => Math.random() - 0.5);
+            };
+
+            const getCardValue = (card) => {
+                if (card.value === 'A') return 11;
+                if (['J', 'Q', 'K'].includes(card.value)) return 10;
+                return parseInt(card.value);
+            };
+
+            const getHandValue = (hand) => {
+                let value = 0;
+                let aces = 0;
+                for (let card of hand) {
+                    value += getCardValue(card);
+                    if (card.value === 'A') aces++;
+                }
+                while (value > 21 && aces > 0) {
+                    value -= 10;
+                    aces--;
+                }
+                return value;
+            };
+
+            const startGame = () => {
+                if (bet > balance || bet <= 0) return;
+                const newDeck = createDeck();
+                const player = [newDeck.pop(), newDeck.pop()];
+                const dealer = [newDeck.pop(), newDeck.pop()];
+                setPlayerHand(player);
+                setDealerHand(dealer);
+                setDeck(newDeck);
+                setGameState('playing');
+            };
+
+            const hit = () => {
+                const newCard = deck.pop();
+                const newHand = [...playerHand, newCard];
+                setPlayerHand(newHand);
+                setDeck([...deck]);
+                
+                if (getHandValue(newHand) > 21) {
+                    endGame(newHand, dealerHand);
+                }
+            };
+
+            const stand = () => {
+                let newDealerHand = [...dealerHand];
+                let newDeck = [...deck];
+                
+                while (getHandValue(newDealerHand) < 17) {
+                    newDealerHand.push(newDeck.pop());
+                }
+                
+                setDealerHand(newDealerHand);
+                setDeck(newDeck);
+                endGame(playerHand, newDealerHand);
+            };
+
+            const endGame = (pHand, dHand) => {
+                const playerValue = getHandValue(pHand);
+                const dealerValue = getHandValue(dHand);
+                
+                let result = '';
+                let winAmount = 0;
+                
+                if (playerValue > 21) {
+                    result = 'Bust! Dealer wins';
+                } else if (dealerValue > 21) {
+                    result = 'Dealer busts! You win!';
+                    winAmount = bet * 2;
+                } else if (playerValue > dealerValue) {
+                    result = 'You win!';
+                    winAmount = bet * 2;
+                } else if (playerValue < dealerValue) {
+                    result = 'Dealer wins';
+                } else {
+                    result = 'Push (tie)';
+                    winAmount = bet;
+                }
+                
+                if (winAmount > 0) {
+                    setBalance(balance - bet + winAmount);
+                    addToHistory('Blackjack', bet, result, winAmount - bet);
+                } else {
+                    setBalance(balance - bet);
+                    addToHistory('Blackjack', bet, result, 0);
+                }
+                
+                setGameState('finished');
+            };
+
+            const reset = () => {
+                setGameState('betting');
+                setPlayerHand([]);
+                setDealerHand([]);
+                setDeck([]);
+            };
+
+            return (
+                <div className="card rounded-xl p-8">
+                    <div className="flex justify-between items-center mb-6">
+                        <h2 className="text-3xl font-bold text-white">🃏 Blackjack</h2>
+                        <button onClick={() => setCurrentGame('menu')} className="bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded-lg text-white">
+                            Back to Menu
+                        </button>
+                    </div>
+
+                    {gameState === 'betting' && (
+                        <div>
+                            <div className="mb-6">
+                                <label className="block text-white mb-2">Bet Amount: ${bet}</label>
+                                <input
+                                    type="range"
+                                    min="1"
+                                    max={Math.min(balance, 100)}
+                                    value={bet}
+                                    onChange={(e) => setBet(Number(e.target.value))}
+                                    className="w-full"
+                                />
+                            </div>
+                            <button
+                                onClick={startGame}
+                                disabled={bet > balance}
+                                className="w-full bg-gradient-to-r from-green-500 to-blue-500 hover:from-green-600 hover:to-blue-600 
+                                         text-white font-bold py-4 px-6 rounded-xl text-xl disabled:opacity-50"
+                            >
+                                DEAL
+                            </button>
+                        </div>
+                    )}
+
+                    {(gameState === 'playing' || gameState === 'finished') && (
+                        <div>
+                            {/* Dealer's Hand */}
+                            <div className="mb-6">
+                                <h3 className="text-xl text-white mb-2">Dealer's Hand {gameState === 'finished' && `(${getHandValue(dealerHand)})`}</h3>
+                                <div className="flex gap-2">
+                                    {dealerHand.map((card, idx) => (
+                                        <div key={idx} className="bg-white rounded-lg p-4 text-3xl">
+                                            {gameState === 'playing' && idx === 1 ? '🎴' : `${card.value}${card.suit}`}
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+
+                            {/* Player's Hand */}
+                            <div className="mb-6">
+                                <h3 className="text-xl text-white mb-2">Your Hand ({getHandValue(playerHand)})</h3>
+                                <div className="flex gap-2">
+                                    {playerHand.map((card, idx) => (
+                                        <div key={idx} className="bg-white rounded-lg p-4 text-3xl">
+                                            {card.value}{card.suit}
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+
+                            {gameState === 'playing' && (
+                                <div className="flex gap-3">
+                                    <button
+                                        onClick={hit}
+                                        className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-xl"
+                                    >
+                                        HIT
+                                    </button>
+                                    <button
+                                        onClick={stand}
+                                        className="flex-1 bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-6 rounded-xl"
+                                    >
+                                        STAND
+                                    </button>
+                                </div>
+                            )}
+
+                            {gameState === 'finished' && (
+                                <button
+                                    onClick={reset}
+                                    className="w-full bg-gradient-to-r from-green-500 to-blue-500 hover:from-green-600 hover:to-blue-600 
+                                             text-white font-bold py-4 px-6 rounded-xl text-xl"
+                                >
+                                    NEW GAME
+                                </button>
+                            )}
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        function CoinFlip({ balance, setBalance, addToHistory, setCurrentGame }) {
+            const [bet, setBet] = useState(10);
+            const [choice, setChoice] = useState('heads');
+            const [flipping, setFlipping] = useState(false);
+            const [result, setResult] = useState(null);
+
+            const flip = () => {
+                if (bet > balance || bet <= 0) return;
+                
+                setFlipping(true);
+                setResult(null);
+
+                setTimeout(() => {
+                    const outcome = Math.random() < 0.5 ? 'heads' : 'tails';
+                    const won = outcome === choice;
+                    
+                    if (won) {
+                        const winAmount = bet * 2;
+                        setBalance(balance + winAmount);
+                        setResult({ won: true, outcome, winAmount });
+                        addToHistory('Coin Flip', bet, `${outcome} - Won!`, winAmount);
+                    } else {
+                        setBalance(balance - bet);
+                        setResult({ won: false, outcome });
+                        addToHistory('Coin Flip', bet, `${outcome} - Lost`, 0);
+                    }
+                    
+                    setFlipping(false);
+                }, 1000);
+            };
+
+            return (
+                <div className="card rounded-xl p-8">
+                    <div className="flex justify-between items-center mb-6">
+                        <h2 className="text-3xl font-bold text-white">🪙 Coin Flip</h2>
+                        <button onClick={() => setCurrentGame('menu')} className="bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded-lg text-white">
+                            Back to Menu
+                        </button>
+                    </div>
+
+                    {/* Coin Display */}
+                    <div className="bg-gradient-to-br from-yellow-500 to-yellow-700 rounded-full w-48 h-48 mx-auto mb-6 flex items-center justify-center text-6xl">
+                        {flipping ? (
+                            <div className="animate-spin">🪙</div>
+                        ) : result ? (
+                            <div>{result.outcome === 'heads' ? '👑' : '🦅'}</div>
+                        ) : (
+                            <div>🪙</div>
+                        )}
+                    </div>
+
+                    {result && (
+                        <div className={`text-center text-2xl font-bold mb-6 ${result.won ? 'text-green-400' : 'text-red-400'}`}>
+                            {result.won ? `WIN $${result.winAmount}!` : 'LOSE'}
+                        </div>
+                    )}
+
+                    {/* Choice Selection */}
+                    <div className="grid grid-cols-2 gap-3 mb-6">
+                        <button
+                            onClick={() => setChoice('heads')}
+                            disabled={flipping}
+                            className={`${choice === 'heads' ? 'bg-yellow-600 ring-4 ring-yellow-400' : 'bg-gray-700'} 
+                                      hover:bg-yellow-700 text-white font-bold py-4 px-6 rounded-xl transition disabled:opacity-50`}
+                        >
+                            👑 Heads
+                        </button>
+                        <button
+                            onClick={() => setChoice('tails')}
+                            disabled={flipping}
+                            className={`${choice === 'tails' ? 'bg-yellow-600 ring-4 ring-yellow-400' : 'bg-gray-700'} 
+                                      hover:bg-yellow-700 text-white font-bold py-4 px-6 rounded-xl transition disabled:opacity-50`}
+                        >
+                            🦅 Tails
+                        </button>
+                    </div>
+
+                    {/* Bet Amount */}
+                    <div className="mb-6">
+                        <label className="block text-white mb-2">Bet Amount: ${bet}</label>
+                        <input
+                            type="range"
+                            min="1"
+                            max={Math.min(balance, 100)}
+                            value={bet}
+                            onChange={(e) => setBet(Number(e.target.value))}
+                            disabled={flipping}
+                            className="w-full"
+                        />
+                    </div>
+
+                    <button
+                        onClick={flip}
+                        disabled={flipping || bet > balance}
+                        className="w-full bg-gradient-to-r from-yellow-500 to-orange-500 hover:from-yellow-600 hover:to-orange-600 
+                                 text-white font-bold py-4 px-6 rounded-xl text-xl disabled:opacity-50 disabled:cursor-not-allowed transition"
+                    >
+                        {flipping ? 'FLIPPING...' : 'FLIP COIN'}
+                    </button>
+                </div>
+            );
+        }
+
+        ReactDOM.render(<CasinoApp />, document.getElementById('root'));
+    </script>
+</body>
+</html>
